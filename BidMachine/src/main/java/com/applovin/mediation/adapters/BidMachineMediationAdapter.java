@@ -69,6 +69,7 @@ public class BidMachineMediationAdapter
         implements MaxSignalProvider, MaxInterstitialAdapter, MaxRewardedAdapter, MaxAdViewAdapter, MaxNativeAdAdapter
 {
     private static final    int                DEFAULT_IMAGE_TASK_TIMEOUT_SECONDS = 10;
+    private static final    String             LOCAL_EXTRA_PARAMETER_PREFIX       = "bdm_";
     private static final    AtomicBoolean      initialized                        = new AtomicBoolean();
     private static volatile BidMachineInstance bidMachineInstance;
 
@@ -452,13 +453,29 @@ public class BidMachineMediationAdapter
         }
     }
 
+    /**
+     * Local extra parameters with the {@code bdm_} prefix, keyed without it. Only values JSON can carry are kept.
+     */
     private Map<String, Object> createPlacementExtras(final MaxAdapterParameters parameters)
     {
-        Map<String, Object> extras = new HashMap<>( 1 );
-        Object tracingImpId = parameters.getLocalExtraParameters().get( "bdm_tracing_imp_id" );
-        if ( tracingImpId instanceof String && AppLovinSdkUtils.isValidString( (String) tracingImpId ) )
+        Map<String, Object> extras = new HashMap<>();
+        Map<String, Object> localExtraParameters = parameters.getLocalExtraParameters();
+
+        // The publisher may set a local extra parameter while the signal is being collected
+        synchronized ( localExtraParameters )
         {
-            extras.put( "impid", tracingImpId );
+            for ( Map.Entry<String, Object> entry : localExtraParameters.entrySet() )
+            {
+                String key = entry.getKey();
+                Object value = entry.getValue();
+                boolean isPrefixed = key != null && key.length() > LOCAL_EXTRA_PARAMETER_PREFIX.length() && key.startsWith( LOCAL_EXTRA_PARAMETER_PREFIX );
+                boolean isJsonValue = value instanceof String || value instanceof Number || value instanceof Boolean;
+
+                if ( isPrefixed && isJsonValue )
+                {
+                    extras.put( key.substring( LOCAL_EXTRA_PARAMETER_PREFIX.length() ), value );
+                }
+            }
         }
 
         return extras;
