@@ -467,11 +467,13 @@ public class BidMachineMediationAdapter
             for ( Map.Entry<String, Object> entry : localExtraParameters.entrySet() )
             {
                 String key = entry.getKey();
-                Object value = entry.getValue();
-                boolean isPrefixed = key != null && key.length() > LOCAL_EXTRA_PARAMETER_PREFIX.length() && key.startsWith( LOCAL_EXTRA_PARAMETER_PREFIX );
-                boolean isJsonValue = value instanceof String || value instanceof Number || value instanceof Boolean;
+                if ( key == null || key.length() <= LOCAL_EXTRA_PARAMETER_PREFIX.length() || !key.startsWith( LOCAL_EXTRA_PARAMETER_PREFIX ) )
+                {
+                    continue;
+                }
 
-                if ( isPrefixed && isJsonValue )
+                Object value = entry.getValue();
+                if ( value instanceof String || value instanceof Number || value instanceof Boolean )
                 {
                     extras.put( key.substring( LOCAL_EXTRA_PARAMETER_PREFIX.length() ), value );
                 }
