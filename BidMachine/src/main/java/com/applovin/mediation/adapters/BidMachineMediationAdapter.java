@@ -33,7 +33,9 @@ import com.applovin.sdk.AppLovinSdk;
 import com.applovin.sdk.AppLovinSdkUtils;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -189,18 +191,25 @@ public class BidMachineMediationAdapter
         List<Placement> placements = new ArrayList<>( 1 );
         String adUnitId = parameters.getAdUnitId();
         Bundle credentials = BundleUtils.getBundle( "placement_ids", Bundle.EMPTY, parameters.getServerParameters() );
+        Map<String, Object> placementExtras = createPlacementExtras( parameters );
 
         if ( AppLovinSdkUtils.isValidString( adUnitId ) )
         {
             String slotId = credentials.getString( adUnitId );
             if ( AppLovinSdkUtils.isValidString( slotId ) )
             {
-                placements.add( new Placement( slotId ) );
+                placements.add( new Placement( slotId, placementExtras ) );
             }
             else
             {
                 log( "No valid slot ID found during signal collection" );
             }
+        }
+
+        // The extras travel on a placement, so they need one even when no slot ID is configured
+        if ( placements.isEmpty() && !placementExtras.isEmpty() )
+        {
+            placements.add( new Placement( "", placementExtras ) );
         }
 
         bidMachineInstance.collectToken( placements, new BidTokenCallback()
@@ -441,6 +450,18 @@ public class BidMachineMediationAdapter
         {
             return null;
         }
+    }
+
+    private Map<String, Object> createPlacementExtras(final MaxAdapterParameters parameters)
+    {
+        Map<String, Object> extras = new HashMap<>( 1 );
+        Object tracingImpId = parameters.getLocalExtraParameters().get( "bdm_tracing_imp_id" );
+        if ( tracingImpId instanceof String && AppLovinSdkUtils.isValidString( (String) tracingImpId ) )
+        {
+            extras.put( "impid", tracingImpId );
+        }
+
+        return extras;
     }
 
     private BannerAdSize toAdSize(final MaxAdFormat adFormat, final boolean isAdaptiveBanner, final MaxAdapterParameters parameters, final Context context)
